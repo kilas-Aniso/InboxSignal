@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import csv
 import json
+import re
 from dataclasses import asdict, dataclass
 from datetime import datetime
 from pathlib import Path
@@ -17,6 +18,7 @@ from zoneinfo import ZoneInfo
 from inboxsignal.data.companies import company_key
 from inboxsignal.ingest.schema import normalize_whitespace
 from inboxsignal.labels import normalize_label
+from inboxsignal.redact import redact
 
 LOCAL_TZ = ZoneInfo("America/Toronto")
 SYNTHETIC_CSV = Path("data/synthetic/emails_synthetic.csv")
@@ -62,21 +64,23 @@ def load_csv(path: Path, expected_source: str) -> list[Example]:
             source = row["source"].strip()
             if source != expected_source:
                 raise ValueError(f"{path}: row {row['id']} has source {source!r}")
-            key = company_key(row["company"])
+            company = row["company"].strip()
+            key = company_key(company)
+            keep = [company, *re.findall(r"\(([^)]*)\)", company)]
             if not key:
                 raise ValueError(f"{path}: row {row['id']} has no usable company name")
             examples.append(
                 Example(
                     id=row["id"].strip(),
                     source=source,
-                    company=row["company"].strip(),
+                    company=company,
                     company_key=key,
                     role=row["role"].strip(),
                     requisition=row["requisition"].strip(),
                     sender_domain=row["sender_domain"].strip().lower(),
                     received_at=_received_at(row["received_local"]),
-                    subject=normalize_whitespace(row["subject"]),
-                    body_text=normalize_whitespace(row["body"]),
+                    subject=redact(normalize_whitespace(row["subject"]), keep=keep),
+                    body_text=redact(normalize_whitespace(row["body"]), keep=keep),
                     label=normalize_label(row["label"]),
                 )
             )
