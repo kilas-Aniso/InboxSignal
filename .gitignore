@@ -1,0 +1,38 @@
+# Private data: real emails never get committed (PLAN.md section 2, rule 1)
+/data/
+*.eml
+.token_cache.json
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Experiment tracking
+mlruns/
+mlartifacts/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+build/
+dist/
+
+# Models
+*.onnx
+*.pt
+*.safetensors
+models/
+
+# Node
+node_modules/
+.next/
+
+# OS / editor
+.DS_Store
+.vscode/
+.idea/
