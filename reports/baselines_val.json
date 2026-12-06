@@ -1,0 +1,263 @@
+{
+  "keywords": {
+    "accuracy": 0.6966292134831461,
+    "confusion": [
+      [
+        9,
+        2,
+        0,
+        2,
+        2
+      ],
+      [
+        0,
+        18,
+        0,
+        0,
+        1
+      ],
+      [
+        0,
+        3,
+        11,
+        0,
+        4
+      ],
+      [
+        0,
+        2,
+        3,
+        7,
+        6
+      ],
+      [
+        0,
+        2,
+        0,
+        0,
+        17
+      ]
+    ],
+    "figure": "reports/figures/keywords_val.png",
+    "labels_in_macro": [
+      "REJECTED",
+      "INTERVIEW",
+      "ASSESSMENT",
+      "RECEIVED",
+      "OTHER"
+    ],
+    "macro_f1": 0.6865009530382201,
+    "n": 89,
+    "name": "keywords",
+    "params": {
+      "order": "REJECTED/ASSESSMENT/INTERVIEW/RECEIVED",
+      "rules": 35
+    },
+    "per_label": {
+      "ASSESSMENT": {
+        "f1": 0.6875,
+        "precision": 0.7857142857142857,
+        "recall": 0.6111111111111112,
+        "support": 18
+      },
+      "INTERVIEW": {
+        "f1": 0.782608695652174,
+        "precision": 0.6666666666666666,
+        "recall": 0.9473684210526315,
+        "support": 19
+      },
+      "OTHER": {
+        "f1": 0.6938775510204082,
+        "precision": 0.5666666666666667,
+        "recall": 0.8947368421052632,
+        "support": 19
+      },
+      "RECEIVED": {
+        "f1": 0.5185185185185185,
+        "precision": 0.7777777777777778,
+        "recall": 0.3888888888888889,
+        "support": 18
+      },
+      "REJECTED": {
+        "f1": 0.75,
+        "precision": 1.0,
+        "recall": 0.6,
+        "support": 15
+      }
+    }
+  },
+  "majority": {
+    "accuracy": 0.20224719101123595,
+    "confusion": [
+      [
+        0,
+        0,
+        15,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        19,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        18,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        18,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        19,
+        0,
+        0
+      ]
+    ],
+    "figure": "reports/figures/majority_val.png",
+    "labels_in_macro": [
+      "REJECTED",
+      "INTERVIEW",
+      "ASSESSMENT",
+      "RECEIVED",
+      "OTHER"
+    ],
+    "macro_f1": 0.06728971962616823,
+    "n": 89,
+    "name": "majority",
+    "params": {
+      "label": "ASSESSMENT"
+    },
+    "per_label": {
+      "ASSESSMENT": {
+        "f1": 0.3364485981308411,
+        "precision": 0.20224719101123595,
+        "recall": 1.0,
+        "support": 18
+      },
+      "INTERVIEW": {
+        "f1": 0.0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "support": 19
+      },
+      "OTHER": {
+        "f1": 0.0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "support": 19
+      },
+      "RECEIVED": {
+        "f1": 0.0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "support": 18
+      },
+      "REJECTED": {
+        "f1": 0.0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "support": 15
+      }
+    }
+  },
+  "tfidf_logreg": {
+    "accuracy": 1.0,
+    "confusion": [
+      [
+        15,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        19,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        18,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        18,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        19
+      ]
+    ],
+    "figure": "reports/figures/tfidf_logreg_val.png",
+    "labels_in_macro": [
+      "REJECTED",
+      "INTERVIEW",
+      "ASSESSMENT",
+      "RECEIVED",
+      "OTHER"
+    ],
+    "macro_f1": 1.0,
+    "n": 89,
+    "name": "tfidf_logreg",
+    "params": {
+      "C": 1.0,
+      "class_weight": "balanced",
+      "ngram_range": "1-2"
+    },
+    "per_label": {
+      "ASSESSMENT": {
+        "f1": 1.0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "support": 18
+      },
+      "INTERVIEW": {
+        "f1": 1.0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "support": 19
+      },
+      "OTHER": {
+        "f1": 1.0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "support": 19
+      },
+      "RECEIVED": {
+        "f1": 1.0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "support": 18
+      },
+      "REJECTED": {
+        "f1": 1.0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "support": 15
+      }
+    }
+  }
+}
