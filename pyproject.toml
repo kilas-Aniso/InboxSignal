@@ -22,12 +22,15 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "ruff>=0.6"]
+# Training only (Colab or a local CPU build of torch); the API image will not need these.
+train = ["torch>=2.5", "transformers>=4.45"]
 
 [project.scripts]
 inboxsignal-ingest = "inboxsignal.ingest.cli:main"
 inboxsignal-data = "inboxsignal.data.cli:main"
 inboxsignal-label = "inboxsignal.label.cli:main"
 inboxsignal-baselines = "inboxsignal.baselines.run:main"
+inboxsignal-train = "inboxsignal.train.finetune:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
