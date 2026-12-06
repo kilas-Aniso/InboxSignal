@@ -112,9 +112,9 @@ A day is not finished until its **Done when** check passes.
 - **Done when:** one full run is logged with validation metrics.
 
 **Day 6: Tune, choose, test once**
-- Small grid (learning rate 2e-5, 3e-5, 5e-5; 3 to 6 epochs; with and without class weights), max 8 runs, on the reworded data.
+- Small grid (learning rate 2e-5, 3e-5, 5e-5; 3 to 6 epochs; with and without class weights), max 8 runs (`inboxsignal-grid`). Rewording is paused, so for now the grid runs on the template data.
 - Error analysis in `reports/error_analysis.md`.
-- Pick the best run on validation, then score it and the baselines once on the real test set.
+- Pick the best run on validation, then score it and the baselines once on the real test set (`inboxsignal-evaluate --final-test`; it checks the test hash and refuses a second run).
 - **Done when:** `reports/classifier_results.md` has the validation and real-test tables.
 
 ### Phase 3: Extractor (Days 7 to 8)
@@ -139,7 +139,7 @@ A day is not finished until its **Done when** check passes.
 
 **Day 10: Approve-before-write updater**
 - `sync/sheets.py`: read the tracker; write Status plus a dated note (Google Sheets API, free).
-- `sync/run.py`: email in, classify, extract, match, print the proposed change; with `--apply` it asks me to confirm each row. Follows rule 6.
+- `sync/pipeline.py` + `inboxsignal-sync` (`sync/cli.py`): email in, classify, extract, match, print the proposed change; with `--apply` it asks me to confirm each row. Follows rule 6.
 - **Done when:** a dry run on the real emails matches what I would do by hand, then one approved write succeeds.
 
 ### Phase 5: Inference, API and CI (Days 11 to 12)
@@ -182,10 +182,15 @@ inboxsignal/
     data/      companies.py  dataset.py  split.py  tracker.py  backtranslate.py  cli.py
     label/     prelabel.py  review.py  cli.py
     baselines/ base.py  majority.py  keywords.py  tfidf.py  zero_shot.py  run.py
-    train/     finetune.py
-    eval/      metrics.py
-    (to come)  extract/  export/  sync/  serve/
+    train/     finetune.py  grid.py
+    eval/      metrics.py  extraction.py  final.py
+    extract/   schema.py  rules.py  qa.py  run.py
+    sync/      matcher.py  match_eval.py  status.py  sheets.py  pipeline.py  cli.py
+    export/    onnx_export.py
+    serve/     onnx_model.py  app.py
   notebooks/  colab_train.ipynb
+  samples/    20 made-up .eml emails, labels.csv, tracker.csv
+  Dockerfile  .github/workflows/ci.yml
   tests/
   reports/    (generated)
   data/       (gitignored: incoming, raw, labeling, labeled, paraphrased, splits)

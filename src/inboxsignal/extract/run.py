@@ -62,6 +62,11 @@ def write_report(all_results: dict[str, dict], path: Path) -> str:
         f"token-sort similarity >= {ROLE_CUTOFF}); requisition only where the labeled ID is "
         "written in the email (exact). A false fill is an ID predicted for an email that has "
         "none. Deadlines and interview times have no labels, so they are counted, not scored.",
+        "",
+        "**Choice (made on validation): the pipeline uses the rules extractor alone.** The "
+        "hybrid finds more roles, but it fills in about four times as many wrong requisition "
+        "IDs, and a requisition ID beats everything else in the matcher, so a wrong one "
+        "sends an update to the wrong row. The QA model is also about 2 s per email on CPU.",
     ]
     titles = {"val": "Validation (synthetic, held-out companies)",
               "test": "Real test emails (scored once)"}  # fmt: skip
