@@ -1,192 +1,174 @@
-# InboxSignal: Project Plan
+# InboxSignal: Project Plan (v2)
 
-A fine-tuned model that reads my recruiting emails, decides what each one means, then updates my internship tracker.
+An automatic application tracker: it reads a recruiting email, works out what happened, finds the right row in my tracker, and proposes the update for me to approve.
 
 Owner: Aniso Kilas. Built with Claude Code. Build window: 14 days, 7 to 20 December 2026.
+
+v2 (6 Dec) replaces the classifier-only plan. Why: sorting emails into 5 types is easy (TF-IDF already scores macro F1 1.0 on synthetic emails), and there are only 19 real emails, nearly all rejections. Extraction and matching are the hard, useful parts.
 
 ---
 
 ## 1. Goal
 
-Every recruiting email gets one of five labels with a confidence score:
+The pipeline has four steps:
+
+1. **Classify:** a small DistilBERT model, fine-tuned in PyTorch, labels the email. Fast and free to run.
+2. **Extract:** an LLM with a fixed output schema pulls out company, role, requisition ID, and any deadline or interview time.
+3. **Match:** requisition IDs first, then fuzzy matching on company and role, find the tracker row ("TD" vs "TD Bank"), or say "no confident match".
+4. **Update:** it proposes the Status change in Google Sheets; I approve before anything is written.
+
+Labels:
 
 | Label | Meaning | Example phrase |
 |---|---|---|
 | `REJECTED` (Rejected) | Not moving forward | "we have decided to pursue other candidates" |
-| `INTERVIEW` (Interview) | Any interview or recruiter call request (screen, technical, final) | "we would like to schedule a call" |
-| `ASSESSMENT` (Online Assessment) | Online assessment or coding challenge (HackerRank, Codility, take-home) | "please complete the following assessment" |
+| `INTERVIEW` (Interview) | Any interview or recruiter call request | "we would like to schedule a call" |
+| `ASSESSMENT` (Online Assessment) | Online assessment or coding challenge | "please complete the following assessment" |
 | `RECEIVED` (Application Received) | Application confirmation, no decision yet | "thank you for applying" |
-| `OTHER` (Other) | Newsletters, events, job alerts, anything else | "December events at the career centre" |
-
-The goal is a real project that proves PyTorch, fine-tuning, evaluation, MLOps, inference optimization and API skills for AI/ML internship applications.
-
-Later, after the model works: when the model is confident, the Status column of the matching row in my Google Sheets tracker updates automatically. When it is unsure, the email is flagged for me to review.
+| `OTHER` (Other) | Newsletters, surveys, talent community, anything else | "update your candidate profile" |
 
 **Success means:**
-1. The fine-tuned model beats all three baselines on macro F1 on a frozen, company-grouped test set.
-2. Recall on `REJECTED` and `INTERVIEW` is at least 0.90. A missed interview is the most costly mistake.
-3. The API (FastAPI in Docker) answers in under 100 ms (p95) on CPU.
-4. Every number in the README comes from a script in the repo.
+1. **Classifier:** beats every baseline on macro F1 on the synthetic validation set (held-out companies). Recall on `REJECTED` and `INTERVIEW` at least 0.90. On real emails, per-label scores are reported only for labels with at least 5 real examples.
+2. **Extractor:** field-by-field accuracy reported on the real emails (company, role, requisition) and on synthetic validation (all fields). I set the targets after the first validation run.
+3. **Matcher:** on real emails, it never picks a wrong row at the chosen threshold. "No confident match" is fine; a wrong row is not. Top-1 accuracy reported.
+4. **Speed:** the classifier answers in under 100 ms (p95) on CPU.
+5. **Honest numbers:** every number in the README comes from a script in the repo and says whether it is from real or synthetic emails. Headline numbers are from real emails.
 
 ---
 
 ## 2. Rules for Claude Code (strict)
 
-1. **Privacy first.** Real emails never get committed: only synthetic samples go in the repo. `data/` is in `.gitignore` from the first commit. Names, phone numbers and email addresses (plus other personal details, Day 2) are removed before any email is sent to an LLM API or used for training.
-2. **Frozen, company-grouped test set.** The split is grouped by company: one company's emails never appear in both training and test (or validation). Once the split is made on Day 4, the test set is locked. It is never used for tuning, prompt changes or model selection. Only the validation set is used for those.
-3. **Sheet writes are dry run by default** (later phase). The sync script prints what it would change. It writes only with an explicit `--apply` flag. It never downgrades a status (for example `Final Interview` back to `Interview`) and never touches rows with status `Offer`.
-4. **No scope creep.** Only the features in this plan get built until Day 14. Cloud deployment, the Google Sheets integration and the demo page come only after the model works (section 4, "Later"). New ideas go in `IDEAS.md`.
-5. **Every phase ends with tests passing and a commit.** Commit messages say which phase and day.
-6. **Numbers come from code.** Metrics, latency and model size in the README are generated by scripts and saved in `reports/`. No typed-in numbers.
-7. **I review everything.** Claude Code proposes; I approve each phase before the next starts. I make the product decisions (labels, thresholds, what goes live).
-8. **Secrets** live in `.env` locally and in GitHub or Azure secrets in the cloud. Never in code.
+1. **Privacy first.** Real emails and tracker data never get committed: `data/` is gitignored, only synthetic samples go in the repo. Names, email addresses and phone numbers are removed before any email is sent to an LLM or used for training. Original screenshots are never committed or sent to an LLM.
+2. **Real emails are test only.** They are never used for training, tuning, prompts, few-shot examples or model selection. The synthetic generator and the paraphrase step never see real email text.
+3. **No company leakage.** Splits are grouped by company: a company is in exactly one split. Every company in the real test set is removed from synthetic train and validation. A test enforces this.
+4. **Frozen test set.** The real test set is hashed into `reports/test_set_hash.txt`. Each model is scored on it once, after it is chosen on validation.
+5. **Sheet writes need my approval.** The updater shows the proposed change and writes only after I approve it (`--apply` plus a per-row confirm). It never downgrades a status and never touches rows with status `Offer`.
+6. **No scope creep.** Only what is in this plan gets built until Day 14. New ideas go in `IDEAS.md`.
+7. **Every change** ends with tests passing, a commit and a push. Commit messages say the phase and day.
+8. **Numbers come from code.** Metrics, latency and model size are generated by scripts into `reports/`.
+9. **I make the product decisions** (labels, thresholds, what writes to the Sheet). Claude Code proposes.
+10. **Secrets** live in `.env` locally and in GitHub secrets in CI. Never in code.
 
 ---
 
-## 3. Tech stack and why each tool is here
+## 3. Tech stack
 
 | Area | Tool | Job in this project |
 |---|---|---|
-| Language | Python 3.14 managed with uv, compatible with 3.12+ (Colab); TypeScript later | Core pipeline; demo page |
-| Email ingest | Outlook `.eml` export (Graph/MSAL loader kept, but Queen's blocks app registration) | Load 200 to 300 recruiting emails from Queen's Outlook |
-| Data | Pandas, regex | Clean, redact, split, dataset stats |
-| Labeling help | Claude API (Haiku) | Suggest labels that I then check by hand |
-| Baselines | Keyword rules, scikit-learn (TF-IDF plus logistic regression), Claude zero-shot | Show how hard the task is; give the model something to beat |
-| Model | PyTorch (plain training loop), Hugging Face Transformers and Datasets, DistilBERT | Fine-tune a small text classifier |
+| Language | Python 3.14 managed with uv, compatible with 3.12+ (Colab) | Whole pipeline |
+| Data | Pandas, scikit-learn (`StratifiedGroupKFold`) | Load, redact, company-grouped split |
+| Synthetic data | Template generator (stdlib), Claude API paraphrase pass | 600+ labeled emails tied to real tracker rows |
+| Labeling help | Claude API (Haiku) | Suggest labels for new real emails; I check by hand |
+| Baselines | Keyword rules, TF-IDF plus logistic regression, Claude zero-shot | Something to beat |
+| Classifier | PyTorch (plain training loop), Hugging Face Transformers, DistilBERT | Fine-tuned 5-way classifier |
 | Training compute | Google Colab (GPU) | Notebook imports code from the repo |
-| Experiment tracking | MLflow | Log every run: settings, metrics, model files |
-| Evaluation | scikit-learn metrics, Matplotlib, Seaborn | Per-label precision, recall, F1; confusion matrix |
-| Inference | ONNX, ONNX Runtime, dynamic int8 quantization | Smaller, faster model for serving |
-| API | FastAPI, Pydantic | `/classify`, `/health`, `/version` endpoints |
-| Testing | Pytest, Ruff | Unit, API and data tests; linting |
-| Packaging | Docker (multi-stage) | Small image with ONNX Runtime, no PyTorch |
-| CI | GitHub Actions | Lint and test on every push, on Python 3.12 and 3.14 (deploy job later) |
-| Cloud (later) | Azure for Students (Container Registry, Container Apps) or AWS | Host the API; scale to zero to save credits |
-| Tracker sync (later) | Google Sheets API, RapidFuzz | Match an email to the right tracker row; update status |
-| Demo page (later) | Next.js, TypeScript, Tailwind CSS | Paste an email, see the label and confidence |
-| Docs | README, MODEL_CARD.md, Mermaid diagram | Explain results, limits and architecture |
+| Extraction | Claude API structured outputs (fixed JSON schema), regex baseline | Company, role, requisition, deadline, interview time |
+| Matching | RapidFuzz | Email to tracker row |
+| Tracker | Google Sheets API | Approve-before-write Status update |
+| Experiment tracking | MLflow | Every run: settings, metrics, files |
+| Evaluation | scikit-learn metrics, Matplotlib, Seaborn | Macro F1, per-class precision/recall, confusion matrix, per-field accuracy |
+| Inference | ONNX, ONNX Runtime, dynamic int8 quantization | Smaller, faster classifier |
+| API | FastAPI, Pydantic | `/classify`, `/extract`, `/process`, `/health`, `/version` |
+| Testing and CI | Pytest, Ruff, GitHub Actions | Tests on every push, Python 3.12 and 3.14 |
+| Packaging | Docker (multi-stage) | ONNX Runtime image, no PyTorch |
+| Later | Next.js, TypeScript, Tailwind; Azure or AWS; live inbox | Demo page, hosting, live email feed |
 
 ---
 
 ## 4. Phases and daily schedule
 
-Each day lists the work and a **Done when** check. A day is not finished until its check passes.
+A day is not finished until its **Done when** check passes.
 
-### Phase 1: Setup and data (Days 1 to 4)
+### Phase 1: Data (Days 1 to 3)
 
-**Day 1 (7 Dec): Repo and Graph access**
-- Create the repo with the structure in section 5, `pyproject.toml`, Ruff, Pytest, `.gitignore` (with `data/`, `.env`, `mlruns/`).
-- Register an app in Azure (Entra ID) with delegated `Mail.Read`. Use MSAL device code login so no password is stored.
-- Write `ingest/graph_client.py` to list messages from my inbox by sender or keyword and save them as JSON in `data/raw/`.
-- **Timebox: 3 hours.** If Queen's requires admin approval for the app, switch to the fallback: export recruiting emails from Outlook as `.eml` files and load them with `ingest/eml_loader.py`. Both loaders output the same JSON shape.
-- **Outcome (6 Dec):** Queen's blocks App registrations in Entra ID (401), so ingest uses the `.eml` fallback.
-- **Done when:** at least 200 recruiting emails sit in `data/raw/` and a test confirms the JSON shape.
+**Day 1 (7 Dec, started 6 Dec): Load and split the v0 dataset**
+- `data/dataset.py`: load `InboxSignal_dataset_v0` (synthetic CSV, real CSV) into one record shape: `id, source, company, company_key, role, requisition, sender_domain, received_at, subject, body_text, label`.
+- `data/companies.py`: company name normalizer ("TD Bank" and "TD" share a key).
+- `data/split.py`: real emails go to test only. Synthetic emails from real-test companies are dropped. The rest is split into train and validation by company (`StratifiedGroupKFold`, fixed seed).
+- Write `reports/dataset.md` (counts per label per split) and `reports/test_set_hash.txt`.
+- **Done when:** the split files exist, a test proves no company is in two splits, and the reports are committed.
 
-**Day 2 (8 Dec): Cleaning and redaction**
-- `redact.py`: replace names (mine and recruiters'), email addresses, phone numbers, addresses, candidate IDs and URLs with placeholders like `[EMAIL]`. Keep company names (the matcher needs them).
-- Strip signatures, legal footers and quoted replies. Keep subject plus body.
-- Remove exact duplicates.
-- **Done when:** Pytest cases prove redaction on 10 tricky examples; `data/redacted/` is filled; a script prints counts by sender domain.
+**Day 2 (8 Dec): Redaction and more variety**
+- `redact.py`: replace names, email addresses, phone numbers, candidate IDs and personal URLs with placeholders. Keep company names and requisition IDs (extraction needs them). Pytest on 10 tricky made-up examples.
+- `data/paraphrase.py`: Claude rewrites each synthetic email in a new style, keeping the label and the facts (company, role, requisition, dates). A check confirms the facts are still in the text. It only ever sees synthetic emails.
+- Re-run the split on the larger set.
+- **Done when:** redaction tests pass, the paraphrased set is built, and TF-IDF on it is measured (it should drop below 1.0).
 
-**Day 3 (9 Dec): Labeling guide and pre-labels**
-- Write `LABELING_GUIDE.md` with the five labels, rules for hard cases and 2 examples each. Hard cases include: a rejection that invites you to apply again (`REJECTED`), an assessment sent after a recruiter call (`ASSESSMENT`), a Workday "application received" that mentions next steps (`RECEIVED`).
-- `label/prelabel.py`: send each redacted email to Claude Haiku with the guide, get back JSON `{label, reason}`.
-- Build a small review loop (a CSV opened in Sheets or a terminal script) where I accept or fix each label and confirm the **company** (needed for the grouped split; ATS senders like Workday cover many companies, so the sender domain alone is not enough).
-- **Done when:** half the emails have a reviewed label.
+**Day 3 (9 Dec): More real emails and the labeling guide**
+- `LABELING_GUIDE.md`: the 5 labels, hard cases, 2 examples each.
+- I export more real emails (priority: interview, assessment, received). `label/prelabel.py` suggests a label; I accept or fix it and record the true company, role and tracker row. Change rate goes in the README.
+- **Done when:** every real email has a checked label and gold fields, and the test hash is updated.
 
-**Day 4 (10 Dec): Finish labels and freeze the split**
-- Finish reviewing. Record how often I changed Claude's suggestion (this goes in the README as label quality).
-- Company-grouped split: about 70% train, 15% validation, 15% test, fixed random seed. Every company sits in exactly one split; within that rule, keep label proportions as close as possible (scikit-learn `StratifiedGroupKFold`). A test checks no company appears in two splits. Save to `data/splits/`.
-- Generate `reports/dataset.md` with counts per label per split.
-- If a label has fewer than 15 examples in total, note it as a known limit. Do not fill the test set with made-up emails.
-- **Done when:** split files exist, the test set hash is recorded in `reports/test_set_hash.txt`, dataset report is committed.
+### Phase 2: Classifier (Days 4 to 6)
 
-### Phase 2: Baselines and evaluation (Day 5)
+**Day 4 (10 Dec): Metrics and baselines**
+- `eval/metrics.py`: one function for every classifier: accuracy, macro F1, per-label precision, recall, F1, confusion matrix PNG.
+- Baselines: majority class (floor), keyword rules, TF-IDF plus logistic regression, Claude zero-shot. All logged to MLflow. Cost per 1,000 emails for zero-shot.
+- **Done when:** `reports/baselines.md` has validation results for all of them.
 
-**Day 5 (11 Dec)**
-- `eval/metrics.py`: one function used by every model. Outputs accuracy, macro F1, per-label precision, recall, F1 and a confusion matrix PNG.
-- Baseline A: keyword rules (phrases from the labeling guide, checked in a fixed order, `OTHER` if nothing matches). Also report the majority-class score as a floor.
-- Baseline B: TF-IDF plus logistic regression with class weights.
-- Baseline C: Claude zero-shot with the labeling guide as the prompt and JSON output.
-- Log all three to MLflow. Record cost per 1,000 emails for Baseline C.
-- **Done when:** `reports/baselines.md` shows validation results for all three.
-
-### Phase 3: Fine-tuning (Days 6 to 7)
-
-**Day 6 (12 Dec): First model**
-- `train/finetune.py`: DistilBERT (`distilbert-base-uncased`) trained with a plain PyTorch loop (own optimizer, scheduler, train and eval steps; no Hugging Face `Trainer`), max length 256 tokens, weighted cross-entropy for class imbalance, early stopping on validation macro F1, fixed seeds.
-- `notebooks/colab_train.ipynb`: clones the repo, installs it, uploads the redacted split from Google Drive, runs `finetune.py`, saves the model and MLflow run back to Drive.
+**Day 5 (11 Dec): Fine-tune DistilBERT**
+- `train/finetune.py`: `distilbert-base-uncased`, plain PyTorch loop (own optimizer, scheduler, train and eval steps, no `Trainer`), max 256 tokens, weighted cross-entropy, early stopping on validation macro F1, fixed seeds, checkpoint every epoch.
+- `notebooks/colab_train.ipynb`: clones the repo, installs it, gets the split from Google Drive, runs training, saves the model and MLflow run back to Drive.
 - **Done when:** one full run is logged with validation metrics.
 
-**Day 7 (13 Dec): Tune and choose**
-- Try a small grid: learning rate (2e-5, 3e-5, 5e-5), epochs (3 to 6), with and without class weights. Max 8 runs.
-- Error analysis: read every wrong validation prediction and write the patterns in `reports/error_analysis.md`.
-- Pick the best run by validation macro F1. **Then, once only, score it on the test set.** Compare with baselines on the test set too.
-- **Done when:** `reports/results.md` has the final test table for all models.
+**Day 6 (12 Dec): Tune, choose, test once**
+- Small grid (learning rate 2e-5, 3e-5, 5e-5; 3 to 6 epochs; with and without class weights), max 8 runs.
+- Error analysis on wrong validation predictions in `reports/error_analysis.md`.
+- Pick the best run on validation, then score it and the baselines once on the real test set.
+- **Done when:** `reports/classifier_results.md` has the validation and real-test tables.
 
-### Phase 4: Faster inference (Day 8)
+### Phase 3: Extractor (Days 7 to 8)
 
-**Day 8 (14 Dec)**
-- `export/onnx_export.py`: export the chosen model to ONNX. Check that outputs match PyTorch within a small tolerance.
-- `export/quantize.py`: dynamic int8 quantization with ONNX Runtime.
-- `export/benchmark.py`: measure model size, p50 and p95 latency on CPU for PyTorch, ONNX and quantized ONNX, plus test macro F1 for each.
-- Use quantized ONNX for serving only if F1 drops by 1 point or less.
-- **Done when:** `reports/inference.md` has the comparison table.
+**Day 7 (13 Dec): Schema and extractor**
+- `extract/schema.py`: Pydantic model: `company, role, requisition, deadline, interview_time` (each nullable).
+- `extract/llm.py`: Claude structured output against the schema. `extract/regex.py`: a regex baseline for requisition IDs and dates.
+- **Done when:** both extractors run on synthetic validation and return valid schema objects.
 
-### Phase 5: API, Docker and CI (Days 9 to 10)
+**Day 8 (14 Dec): Score extraction**
+- `eval/extraction.py`: per-field scores. Requisition exact match; company by normalized key; role by normalized fuzzy score with a fixed cutoff; dates exact.
+- Score on synthetic validation (all fields) and once on real test (company, role, requisition).
+- **Done when:** `reports/extraction_results.md` has both tables.
 
-**Day 9 (15 Dec): API and Docker**
-- `serve/app.py` (FastAPI):
-  - `POST /classify` takes `{subject, body}`, returns `{label, confidence, scores, model_version}`.
-  - `GET /health` and `GET /version`.
-  - Redacts input before classifying. Does not log email text.
-  - Input size limit and basic rate limiting.
-- Pytest API tests with FastAPI's test client, using made-up emails from `samples/`.
-- Multi-stage Dockerfile with ONNX Runtime and the tokenizer only, no PyTorch. Target image under 500 MB.
-- **Done when:** `docker run` serves `/classify` locally and all tests pass.
+### Phase 4: Matcher and updater (Days 9 to 10)
 
-**Day 10 (16 Dec): CI and model versioning**
-- `.github/workflows/ci.yml`: Ruff plus Pytest on every push and pull request, on Python 3.12 and 3.14. Add a Docker build check.
-- The API reports the model version (MLflow run id plus test-set hash) in `/version`.
-- **Done when:** CI is green on main and the Docker image builds in CI.
+**Day 9 (15 Dec): Matcher**
+- `sync/matcher.py`: requisition ID first; otherwise RapidFuzz on company key, then role. Returns the row, a score, and "no confident match" below the threshold.
+- Gold rows: known for synthetic emails; for real emails, recorded on Day 3.
+- Pick the threshold on synthetic validation so wrong matches are 0, then check it on real emails.
+- **Done when:** `reports/matching_results.md` shows top-1 accuracy, wrong-row count and no-match count on real emails.
 
-### Days 11 to 13: buffer, then "Later" work
+**Day 10 (16 Dec): Approve-before-write updater**
+- `sync/sheets.py`: read the tracker; write Status plus a dated note.
+- `sync/run.py`: email in, classify, extract, match, then print the proposed change. With `--apply` it asks me to confirm each row. Follows rule 5.
+- **Done when:** a dry run on the real emails matches what I would do by hand, then one approved write succeeds.
 
-Days 11 to 13 first go to anything from Phases 1 to 5 whose **Done when** check has not passed (more labels, error analysis, latency). Only once the model works do we start the later work below, in this order: cloud deployment, tracker sync, demo page. Anything not finished moves past Day 14.
+### Phase 5: Inference, API and CI (Days 11 to 12)
 
-### Later A: Cloud deployment
-- Azure for Students (check first that the Queen's account can create resources; Entra ID is blocked) or AWS as the alternative.
-- Container registry plus a scale-to-zero container service, a budget alert at $20, and `.github/workflows/deploy.yml` deploying on merge to main with OIDC login (no stored passwords).
-- **Done when:** a push to main deploys automatically and the public `/health` URL responds.
+**Day 11 (17 Dec): ONNX**
+- Export the classifier to ONNX (outputs match PyTorch within tolerance), dynamic int8 quantization, benchmark size and p50/p95 CPU latency plus macro F1 for PyTorch, ONNX and quantized ONNX. Serve quantized only if F1 drops by 1 point or less.
+- **Done when:** `reports/inference.md` has the table.
 
-### Later B: Tracker sync and demo
+**Day 12 (18 Dec): API, Docker, CI**
+- `serve/app.py`: `POST /classify`, `POST /extract`, `POST /process` (classify, extract, match, proposed change; never writes), `GET /health`, `GET /version` (model version plus test-set hash). Redacts input, does not log email text, size limit.
+- Multi-stage Dockerfile, ONNX Runtime only, under 500 MB.
+- `.github/workflows/ci.yml`: Ruff and Pytest on Python 3.12 and 3.14, plus a Docker build.
+- **Done when:** `docker run` serves the API locally and CI is green.
 
-**Match emails to tracker rows**
-- `sync/matcher.py`: find the tracker row for an email using requisition IDs first (for example `R_1509435`, `JR2030447`), then company name and role with RapidFuzz. Return the match and a score.
-- Tests with real tracker examples: TD, Manulife, Sun Life, NVIDIA (several rows for one company).
-- **Done when:** the matcher finds the right row for 20 test emails or says "no confident match".
+### Phase 6: Write up (Days 13 to 14)
 
-**Sync job**
-- `sync/run.py`: load new emails since the last run, classify through the API, match rows, then print the planned change (dry run).
-- Only update when label confidence is at least 0.85 and match score is at least 90. Otherwise add to a `Needs review` list.
-- With `--apply`: set column F (Status) and add a dated note to column G, following the rules in section 2.
-- Schedule it to run once a day on my laptop (cron). Email access stays on my machine.
-- **Done when:** a dry run on at least 20 real emails matches what I would have done by hand, then one `--apply` run succeeds.
-
-**Demo page**
-- `web/`: Next.js with TypeScript and Tailwind CSS. One page: paste an email, press Classify, see the label, confidence bar and per-label scores.
-- Includes 5 made-up example emails to try. A note says no text is stored.
-- Deploy to a free static host (Azure Static Web Apps or similar).
-- **Done when:** the live page classifies the 5 examples correctly.
-
-### Phase 7: Write up (Day 14)
+**Day 13 (19 Dec):** buffer for any **Done when** check that has not passed.
 
 **Day 14 (20 Dec)**
-- `README.md`: the problem, a Mermaid architecture diagram, results table (keyword rules, TF-IDF, zero-shot vs fine-tuned vs quantized), latency table, how to run it, live links if the later work is done, how I used Claude Code.
-- `MODEL_CARD.md`: training data (my own emails, redacted, count per label), intended use, known limits (small dataset, Canadian tech recruiting only, English only), privacy steps.
-- `samples/`: 20 made-up emails for anyone to try.
-- Write the resume bullets from the real numbers in `reports/`.
-- **Done when:** a stranger can clone the repo, run the tests and run the API in Docker on the synthetic samples.
+- `README.md`: the problem, Mermaid architecture diagram, results (real vs synthetic clearly marked), latency, how to run, how I used Claude Code.
+- `MODEL_CARD.md`: data (synthetic from tracker rows, paraphrased; real test set size per label), intended use, limits (small real set, Canadian tech recruiting, English and some French), privacy steps.
+- `samples/`: 20 synthetic emails.
+- Resume bullets from the real numbers in `reports/`.
+- **Done when:** a stranger can clone the repo, run the tests and run the API in Docker on the samples.
+
+### Later (after Day 14)
+- Demo page: Next.js, TypeScript, Tailwind.
+- Live inbox connection (Queen's blocks app registration, so this needs IT approval or another route).
+- Cloud deployment: Azure for Students or AWS, scale to zero, $20 budget alert.
 
 ---
 
@@ -195,26 +177,26 @@ Days 11 to 13 first go to anything from Phases 1 to 5 whose **Done when** check 
 ```
 inboxsignal/
   PLAN.md  README.md  MODEL_CARD.md  LABELING_GUIDE.md  IDEAS.md
-  pyproject.toml  .env.example  .gitignore
+  pyproject.toml  .python-version  .env.example  .gitignore
   src/inboxsignal/
-    ingest/   eml_loader.py  graph_client.py  schema.py  cli.py
-    redact.py  labels.py
-    label/    prelabel.py  review.py
-    data/     split.py  stats.py
-    baselines/ keywords.py  tfidf.py  zero_shot.py
-    train/    finetune.py
-    eval/     metrics.py
-    export/   onnx_export.py  quantize.py  benchmark.py
-    serve/    app.py  schemas.py
-    sync/     matcher.py  sheets.py  run.py
+    labels.py  redact.py
+    ingest/    schema.py  eml_loader.py  graph_client.py  cli.py
+    data/      companies.py  dataset.py  split.py  paraphrase.py  cli.py
+    label/     prelabel.py
+    baselines/ majority.py  keywords.py  tfidf.py  zero_shot.py
+    train/     finetune.py
+    extract/   schema.py  llm.py  regex.py
+    eval/      metrics.py  extraction.py
+    export/    onnx_export.py  quantize.py  benchmark.py
+    sync/      matcher.py  sheets.py  run.py
+    serve/     app.py  schemas.py
   notebooks/  colab_train.ipynb
   tests/
   samples/    synthetic_emails.jsonl
   reports/    (generated)
-  web/        (Next.js app, later)
-  infra/      Dockerfile  (cloud setup later)
-  .github/workflows/  ci.yml  (deploy.yml later)
-  data/       (gitignored: raw, redacted, labeled, splits)
+  infra/      Dockerfile
+  .github/workflows/  ci.yml
+  data/       (gitignored: incoming, splits)
 ```
 
 ---
@@ -223,37 +205,27 @@ inboxsignal/
 
 | Risk | Fallback |
 |---|---|
-| Queen's blocks Graph app consent | Happened on Day 1: using Outlook `.eml` export |
-| Few companies, so a grouped split leaves a label missing from test | Check label counts per split on Day 4; adjust the seed only to fix that (not to tune scores), and record the seed |
-| Too few `INTERVIEW` or `ASSESSMENT` emails | Merge into one `NEXT_STEP` label for v1; note it in the model card |
-| Colab session limits | Save checkpoints to Google Drive every epoch |
-| Azure credits run low or Queen's blocks Azure resources (later) | Scale to zero plus a $20 budget alert; AWS or Fly.io as backup host |
-| Fine-tuned model does not beat TF-IDF | Report it honestly; ship the better model; the comparison is still the result |
-| Wrong row updated in tracker (later) | Dry run default, confidence and match thresholds, never downgrade a status |
+| Synthetic emails stay too easy | Paraphrase pass (Day 2); report synthetic scores as development numbers only |
+| Few real interview, assessment and received emails | Export more (Day 3); report per-label real scores only where there are 5 or more |
+| Generator templates copy real-email style | Generator and paraphraser never see real text; note it as a limit |
+| Fine-tuned model does not beat TF-IDF | Report it honestly; the classifier is still the fast, free first step |
+| LLM extraction cost or outages | Regex baseline; cache results by email hash |
+| Wrong row updated in tracker | Threshold chosen for zero wrong matches, approve-before-write, never downgrade |
+| Colab session limits | Checkpoint to Google Drive every epoch |
 
 ---
 
 ## 7. CV mapping
 
-| Skill from my job postings | Where it shows up |
+| Skill | Where it shows up |
 |---|---|
-| PyTorch, Hugging Face, fine-tuning | Phase 3 |
-| Evaluation | Phases 2 and 3: baselines, frozen company-grouped test set, error analysis |
-| LLM APIs, prompt engineering | Pre-labeling and zero-shot baseline |
-| Inference and serving | Phase 4 ONNX and quantization; Phase 5 FastAPI and Docker |
-| MLOps | MLflow, CI/CD, model versioning in the API |
-| Docker, CI | Phase 5 |
-| Cloud (Azure or AWS) | Later A |
-| REST APIs | Microsoft Graph, Google Sheets, my own FastAPI |
-| TypeScript, Next.js, Tailwind | Later B demo page |
-| Testing | Pytest throughout, data tests, API tests |
-| Data privacy | Redaction before any API call or training |
-| AI coding tools | Built with Claude Code; I own decisions and review |
+| PyTorch, Hugging Face, fine-tuning | Phase 2 (plain PyTorch loop) |
+| LLM structured outputs, prompt engineering | Phase 3 extraction, Day 2 paraphrasing, zero-shot baseline |
+| Evaluation | Company-grouped splits, frozen real test set, per-field scoring, error analysis |
+| MLOps | MLflow, CI, model versioning in the API |
+| Inference optimization | Phase 5 ONNX and quantization |
+| REST APIs | FastAPI, Google Sheets API |
+| Testing | Pytest throughout, leakage tests, API tests |
+| Data privacy | Redaction, real data never committed or used for training |
 
----
-
-## 8. How to start in Claude Code
-
-1. Create an empty folder `inboxsignal`, put this file in it, run `git init`.
-2. Start Claude Code in that folder and say: "Read PLAN.md. We are on Day 1. Follow the rules in section 2. Propose the Day 1 steps before writing code."
-3. At the end of each day, ask Claude Code to check the **Done when** item, run the tests, then commit.
+CV line (once the numbers exist): "Built an ML pipeline that reads recruiting emails and updates my application tracker: a fine-tuned DistilBERT classifier plus LLM field extraction and fuzzy row matching, evaluated on held-out real emails."

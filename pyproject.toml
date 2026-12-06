@@ -12,6 +12,7 @@ dependencies = [
     "msal>=1.28",
     "requests>=2.31",
     "python-dotenv>=1.0",
+    "scikit-learn>=1.5",
 ]
 
 [project.optional-dependencies]
@@ -19,6 +20,7 @@ dev = ["pytest>=8", "ruff>=0.6"]
 
 [project.scripts]
 inboxsignal-ingest = "inboxsignal.ingest.cli:main"
+inboxsignal-data = "inboxsignal.data.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
