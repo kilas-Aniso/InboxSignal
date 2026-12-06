@@ -1,0 +1,10 @@
+{
+  "val": {
+    "n": 89,
+    "correct": 64,
+    "wrong": 0,
+    "no_match": 25,
+    "top1_accuracy": 0.7191011235955056,
+    "threshold": 50.000000001
+  }
+}
