@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ["3.12", "3.14"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: Install (CPU-only PyTorch)
+        run: |
+          uv venv --python ${{ matrix.python }}
+          uv pip install torch --index-url https://download.pytorch.org/whl/cpu
+          uv pip install -e ".[dev,train,serve]"
+      - name: Lint
+        run: uv run --no-sync ruff check . && uv run --no-sync ruff format --check .
+      - name: Tests
+        run: uv run --no-sync pytest -q
+        # tests that need the private local data skip themselves
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the API image
+        run: docker build -t inboxsignal .
+      - name: Image starts and answers (no model mounted, so /health must say 503)
+        run: |
+          docker run -d --name api -p 8000:8000 inboxsignal
+          for i in $(seq 1 30); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' localhost:8000/health || true)
+            [ "$code" = "503" ] && exit 0
+            sleep 1
+          done
+          docker logs api; exit 1
