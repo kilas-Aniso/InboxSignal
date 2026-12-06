@@ -1,6 +1,6 @@
 """Labeling commands (Day 3).
 
-inboxsignal-label prelabel [--raw data/raw]      Claude suggests labels for new emails
+inboxsignal-label prelabel [--raw data/raw]      our classifier suggests labels (local)
 inboxsignal-label seed-real                       add the v0 real emails (already labeled)
 inboxsignal-label review                          check each row by hand
 inboxsignal-label export                          write data/labeled/*.csv + report
@@ -19,17 +19,15 @@ REAL_V0 = Path("data/incoming/inboxsignal_v0/data/real/emails_real.csv")
 
 
 def cmd_prelabel(args) -> None:
-    from inboxsignal.label.prelabel import load_raw, prelabel
-    from inboxsignal.llm import Spend, make_client
+    from inboxsignal.label.prelabel import Suggester, load_raw, prelabel
 
-    raw = rv.read_rows(args.review)
-    known = {r["id"] for r in raw}
+    existing = rv.read_rows(args.review)
+    known = {r["id"] for r in existing}
     emails = [e for e in load_raw(args.raw) if "real_" + e["id"] not in known]
-    keep = sorted({t.company for t in load_tracker(args.tracker)})
-    spend = Spend()
-    rows = prelabel(emails, make_client(), keep=keep, model=args.model, spend=spend)
-    rv.write_rows(rv.merge(raw, rows), args.review)
-    print(f"Added {len(rows)} emails to {args.review}. Cost: ${spend.dollars:.3f}")
+    suggester = Suggester(args.model_dir, args.splits)
+    rows = prelabel(emails, load_tracker(args.tracker), suggester, kind=suggester.kind)
+    rv.write_rows(rv.merge(existing, rows), args.review)
+    print(f"Added {len(rows)} emails to {args.review} (labels suggested by {suggester.kind}).")
 
 
 def cmd_seed_real(args) -> None:
@@ -77,15 +75,14 @@ def cmd_export(args) -> None:
 
 
 def main(argv: list[str] | None = None) -> None:
-    from inboxsignal.llm import FAST_MODEL
-
     parser = argparse.ArgumentParser(prog="inboxsignal-label")
     parser.add_argument("--review", type=Path, default=REVIEW)
     parser.add_argument("--tracker", type=Path, default=DEFAULT_TRACKER)
     sub = parser.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("prelabel")
     p.add_argument("--raw", type=Path, default=Path("data/raw"))
-    p.add_argument("--model", default=FAST_MODEL)
+    p.add_argument("--model-dir", type=Path, default=Path("models/distilbert/best"))
+    p.add_argument("--splits", type=Path, default=Path("data/splits"))
     p.set_defaults(func=cmd_prelabel)
     s = sub.add_parser("seed-real")
     s.add_argument("--source", type=Path, default=REAL_V0)

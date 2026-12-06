@@ -1,20 +1,12 @@
-"""Day 1: both loaders produce the same JSON shape. All emails here are made up."""
+"""Day 1: the .eml loader produces the JSON shape. All emails here are made up."""
 
 import json
 from email.message import EmailMessage
 
 import pytest
 
-from inboxsignal.ingest import eml_loader, graph_client
+from inboxsignal.ingest import cli, eml_loader
 from inboxsignal.ingest.schema import REQUIRED_FIELDS, html_to_text, save, validate
-
-GRAPH_MSG = {
-    "id": "AAMkADExample==",
-    "receivedDateTime": "2026-11-03T14:22:05Z",
-    "from": {"emailAddress": {"name": "Acme Recruiting", "address": "Careers@Acme.example"}},
-    "subject": "Thank you for applying to Acme",
-    "body": {"contentType": "text", "content": "Hi Sam,\r\n\r\n\r\nWe received your application."},
-}
 
 
 def make_eml(tmp_path, name="a.eml", html=False, date="Tue, 03 Nov 2026 09:00:00 -0500"):
@@ -38,28 +30,6 @@ def make_eml(tmp_path, name="a.eml", html=False, date="Tue, 03 Nov 2026 09:00:00
     return path
 
 
-def test_graph_message_has_required_shape():
-    record = graph_client.to_raw_email(GRAPH_MSG).to_dict()
-    assert tuple(record) == REQUIRED_FIELDS
-    assert validate(record) == []
-    assert record["source"] == "graph"
-    assert record["from_address"] == "careers@acme.example"
-    assert record["received_at"] == "2026-11-03T14:22:05+00:00"
-    assert record["body_text"] == "Hi Sam,\n\nWe received your application."
-
-
-def test_graph_html_body_is_converted_to_text():
-    msg = {**GRAPH_MSG, "body": {"contentType": "html", "content": "<p>Hello</p><p>World</p>"}}
-    assert graph_client.to_raw_email(msg).body_text == "Hello\n\nWorld"
-
-
-def test_graph_message_with_missing_sender():
-    msg = {**GRAPH_MSG, "from": None}
-    record = graph_client.to_raw_email(msg).to_dict()
-    assert validate(record) == []
-    assert record["from_address"] == ""
-
-
 def test_eml_plain_has_required_shape(tmp_path):
     record = eml_loader.load_eml(make_eml(tmp_path)).to_dict()
     assert tuple(record) == REQUIRED_FIELDS
@@ -80,12 +50,6 @@ def test_eml_without_date_still_valid(tmp_path):
     assert validate(record) == []
 
 
-def test_both_loaders_produce_identical_keys(tmp_path):
-    g = graph_client.to_raw_email(GRAPH_MSG).to_dict()
-    e = eml_loader.load_eml(make_eml(tmp_path)).to_dict()
-    assert list(g) == list(e)
-
-
 def test_ids_are_stable_and_distinct(tmp_path):
     a = eml_loader.load_eml(make_eml(tmp_path, "a.eml")).id
     assert a == eml_loader.load_eml(make_eml(tmp_path, "a.eml")).id
@@ -100,7 +64,7 @@ def test_load_dir_reads_all(tmp_path):
 
 
 def test_save_round_trips(tmp_path):
-    email = graph_client.to_raw_email(GRAPH_MSG)
+    email = eml_loader.load_eml(make_eml(tmp_path))
     path = save(email, tmp_path / "raw")
     assert json.loads(path.read_text()) == email.to_dict()
 
@@ -108,7 +72,7 @@ def test_save_round_trips(tmp_path):
 @pytest.mark.parametrize(
     "change, problem",
     [
-        ({"source": "gmail"}, "source"),
+        ({"source": "graph"}, "source"),
         ({"received_at": "yesterday"}, "ISO"),
         ({"received_at": "2026-11-03T14:22:05"}, "timezone"),
         ({"id": ""}, "id is empty"),
@@ -116,10 +80,18 @@ def test_save_round_trips(tmp_path):
         ({"extra": "x"}, "unexpected"),
     ],
 )
-def test_validate_rejects_bad_records(change, problem):
-    record = {**graph_client.to_raw_email(GRAPH_MSG).to_dict(), **change}
+def test_validate_rejects_bad_records(tmp_path, change, problem):
+    record = {**eml_loader.load_eml(make_eml(tmp_path)).to_dict(), **change}
     assert any(problem in p for p in validate(record))
 
 
 def test_html_to_text_skips_scripts():
     assert html_to_text("<script>x()</script><div>Hi</div>") == "Hi"
+
+
+def test_cli_saves_each_email_once(tmp_path):
+    (tmp_path / "in").mkdir()
+    make_eml(tmp_path / "in", "a.eml")
+    make_eml(tmp_path / "in", "b.eml")
+    cli.main([str(tmp_path / "in"), "--out", str(tmp_path / "raw")])
+    assert len(list((tmp_path / "raw").glob("*.json"))) == 2

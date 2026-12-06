@@ -1,8 +1,4 @@
-"""The one JSON shape every loader writes to data/raw/.
-
-Both the Graph loader and the .eml fallback produce RawEmail records, so the
-rest of the pipeline never needs to know where an email came from.
-"""
+"""The JSON shape new emails are saved in (data/raw/), one file per email."""
 
 from __future__ import annotations
 
@@ -23,13 +19,13 @@ REQUIRED_FIELDS = (
     "subject",
     "body_text",
 )
-SOURCES = ("graph", "eml")
+SOURCES = ("eml",)
 
 
 @dataclass(frozen=True)
 class RawEmail:
     id: str
-    source: str  # "graph" or "eml"
+    source: str  # "eml"
     received_at: str  # ISO 8601 with timezone
     from_name: str
     from_address: str

@@ -1,4 +1,4 @@
-"""Day 4 baselines. Made-up emails; Claude is faked."""
+"""Day 4 baselines. Made-up emails."""
 
 import json
 
@@ -8,9 +8,9 @@ from inboxsignal.baselines import run
 from inboxsignal.baselines.keywords import keyword_label
 from inboxsignal.baselines.majority import Majority
 from inboxsignal.baselines.tfidf import TfidfLogReg
-from inboxsignal.baselines.zero_shot import ZeroShot
+from inboxsignal.baselines.zero_shot import HYPOTHESES, ZeroShotNLI
 from inboxsignal.data.dataset import Example, write_jsonl
-from tests.fakes import FakeClient
+from inboxsignal.labels import LABELS
 
 TEXTS = {
     "REJECTED": "Unfortunately we have decided to move forward with other candidates.",
@@ -57,13 +57,19 @@ def test_tfidf_learns_simple_signal():
     assert clf.predict([ex(99, lbl) for lbl in TEXTS]) == list(TEXTS)
 
 
-def test_zero_shot_uses_guide_and_reports_cost(tmp_path, monkeypatch):
-    monkeypatch.chdir(tmp_path)
-    client = FakeClient(lambda kw: {"label": "INTERVIEW"})
-    clf = ZeroShot(client, model="claude-haiku-5-5")
-    assert clf.predict([ex(1, "INTERVIEW"), ex(2, "OTHER")]) == ["INTERVIEW", "INTERVIEW"]
-    assert "Hard cases" in client.messages.calls[0]["system"]
-    assert clf.cost_per_1000() == pytest.approx((1000 * 0.10 + 200 * 0.50) / 1e6 * 1000)
+def test_zero_shot_picks_highest_entailment(monkeypatch):
+    clf = ZeroShotNLI()
+    fake = {"e1": [0.1, 0.9, 0.2, 0.1, 0.0], "e2": [0.0, 0.1, 0.1, 0.1, 0.8]}
+    monkeypatch.setattr(clf, "scores", lambda exs: [fake[e.body_text] for e in exs])
+    assert clf.predict([ex(1, "OTHER", text="e1"), ex(2, "OTHER", text="e2")]) == [
+        "INTERVIEW",
+        "OTHER",
+    ]
+
+
+def test_zero_shot_has_one_hypothesis_per_label():
+    assert list(HYPOTHESES) == list(LABELS)
+    assert all(h.startswith("This email") for h in HYPOTHESES.values())
 
 
 def test_run_writes_report_json_figures_and_mlflow(tmp_path, monkeypatch):

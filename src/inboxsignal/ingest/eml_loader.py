@@ -1,8 +1,4 @@
-"""Fallback loader: read .eml files exported from Outlook.
-
-Used if Queen's blocks consent for the Graph app. Produces the same RawEmail
-shape as graph_client.
-"""
+"""Read .eml files exported from Outlook into RawEmail records."""
 
 from __future__ import annotations
 

@@ -9,7 +9,7 @@ Split: **val** (89 emails). Validation emails are synthetic and come from compan
 | Majority class (floor) | 0.067 | 0.202 | 0.000 | 0.000 | always `ASSESSMENT` |
 | Keyword rules | 0.687 | 0.697 | 0.600 | 0.947 |  |
 | TF-IDF + logistic regression | 1.000 | 1.000 | 1.000 | 1.000 |  |
-| Claude zero-shot | | | | | not run yet (`--zero-shot`, needs an API key) |
+| Zero-shot NLI (DeBERTa-v3) | | | | | not run yet (`--zero-shot`) |
 
 ## Majority class (floor)
 

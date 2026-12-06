@@ -22,7 +22,6 @@ def is_ignored(rel_path: str) -> bool:
         "data/redacted/x.json",
         "data/splits/test.jsonl",
         ".env",
-        ".token_cache.json",
         "mlruns/0/meta.yaml",
         "inbox/export.eml",
     ],
