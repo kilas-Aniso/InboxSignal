@@ -1,7 +1,7 @@
 """Day 4: score every baseline on the validation split and write reports/baselines.md.
 
-  inboxsignal-baselines                  majority, keyword rules, TF-IDF (free)
-  inboxsignal-baselines --zero-shot      also Claude zero-shot (costs money; cached)
+  inboxsignal-baselines                  majority, keyword rules, TF-IDF
+  inboxsignal-baselines --zero-shot      also the zero-shot NLI model (slower on CPU)
 
 Only the validation split is allowed here. The real test set is scored once, on
 Day 6, after the classifier is chosen (PLAN.md section 2, rule 4).
@@ -22,12 +22,12 @@ from inboxsignal.data.dataset import Example, read_jsonl
 from inboxsignal.eval.metrics import evaluate, per_label_table, plot_confusion
 from inboxsignal.labels import LABELS
 
-ORDER = ["majority", "keywords", "tfidf_logreg", "claude_zero_shot"]
+ORDER = ["majority", "keywords", "tfidf_logreg", "nli_zero_shot"]
 TITLES = {
     "majority": "Majority class (floor)",
     "keywords": "Keyword rules",
     "tfidf_logreg": "TF-IDF + logistic regression",
-    "claude_zero_shot": "Claude zero-shot",
+    "nli_zero_shot": "Zero-shot NLI (DeBERTa-v3)",
 }
 
 
@@ -50,7 +50,6 @@ def score(
     split_name: str,
     figures: Path,
     mlflow,
-    extra: dict | None = None,
 ) -> dict:
     clf.fit(train)
     preds = clf.predict(split)
@@ -61,8 +60,6 @@ def score(
         f"{TITLES[clf.name]} ({split_name})",
     )
     result.update({"name": clf.name, "params": clf.params(), "figure": fig.as_posix()})
-    if extra:
-        result.update(extra(clf) if callable(extra) else extra)
     with mlflow.start_run(run_name=f"{clf.name}-{split_name}"):
         mlflow.log_params({"split": split_name, "n_train": len(train), **clf.params()})
         metrics = {"accuracy": result["accuracy"], "macro_f1": result["macro_f1"]}
@@ -70,8 +67,6 @@ def score(
             m = result["per_label"][label]
             metrics[f"f1_{label}"] = m["f1"]
             metrics[f"recall_{label}"] = m["recall"]
-        if result.get("cost_per_1000_usd") is not None:
-            metrics["cost_per_1000_usd"] = result["cost_per_1000_usd"]
         mlflow.log_metrics(metrics)
         mlflow.log_artifact(str(fig))
     return result
@@ -93,12 +88,12 @@ def write_report(results: dict[str, dict], split_name: str, n: int, path: Path) 
     for name in ORDER:
         r = results.get(name)
         if r is None:
-            note = "not run yet (`--zero-shot`, needs an API key)" if name == ORDER[-1] else ""
+            note = "not run yet (`--zero-shot`)" if name == ORDER[-1] else ""
             lines.append(f"| {TITLES[name]} | | | | | {note} |")
             continue
         notes = []
-        if r.get("cost_per_1000_usd") is not None:
-            notes.append(f"${r['cost_per_1000_usd']:.2f} per 1,000 emails ({r['params']['model']})")
+        if name == "nli_zero_shot":
+            notes.append(f"`{r['params']['model']}`, no training on our data")
         if name == "majority":
             notes.append(f"always `{r['params']['label']}`")
         lines.append(
@@ -128,8 +123,8 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--splits", type=Path, default=Path("data/splits"))
     parser.add_argument("--split", choices=["val"], default="val")
     parser.add_argument("--reports", type=Path, default=Path("reports"))
-    parser.add_argument("--zero-shot", action="store_true", help="also run Claude (costs money)")
-    parser.add_argument("--zero-shot-model", default=None)
+    parser.add_argument("--zero-shot", action="store_true", help="also run the NLI model")
+    parser.add_argument("--zero-shot-model", default="MoritzLaurer/deberta-v3-base-zeroshot-v2.0")
     args = parser.parse_args(argv)
 
     train = read_jsonl(args.splits / "train.jsonl")
@@ -144,22 +139,12 @@ def main(argv: list[str] | None = None) -> None:
         results[clf.name] = score(clf, train, split, args.split, figures, mlflow)
 
     if args.zero_shot:
-        from inboxsignal.baselines.zero_shot import ZeroShot
-        from inboxsignal.llm import DEFAULT_MODEL, make_client
+        from inboxsignal.baselines.zero_shot import ZeroShotNLI
 
-        clf = ZeroShot(make_client(), model=args.zero_shot_model or DEFAULT_MODEL)
-        old_cost = previous.get(clf.name, {}).get("cost_per_1000_usd")
-
-        def zero_shot_extra(c):
-            cost = c.cost_per_1000()
-            return {
-                "cost_per_1000_usd": cost if cost is not None else old_cost,
-                "spend_usd": c.spend.dollars,
-            }
-
-        results[clf.name] = score(clf, train, split, args.split, figures, mlflow, zero_shot_extra)
-    elif "claude_zero_shot" in previous:
-        results["claude_zero_shot"] = previous["claude_zero_shot"]
+        clf = ZeroShotNLI(model_name=args.zero_shot_model)
+        results[clf.name] = score(clf, train, split, args.split, figures, mlflow)
+    elif "nli_zero_shot" in previous:
+        results["nli_zero_shot"] = previous["nli_zero_shot"]
 
     results_path.parent.mkdir(parents=True, exist_ok=True)
     results_path.write_text(json.dumps(results, indent=2, sort_keys=True) + "\n")

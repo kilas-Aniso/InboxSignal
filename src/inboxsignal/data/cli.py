@@ -1,9 +1,9 @@
 """Dataset commands.
 
   inboxsignal-data split --source data/incoming/inboxsignal_v0 \
-      [--extra-synthetic data/paraphrased/synthetic_paraphrased.jsonl] \
+      [--extra-synthetic data/paraphrased/synthetic_backtranslated.jsonl] \
       [--extra-real data/labeled/emails_real_new.csv]
-  inboxsignal-data paraphrase --source data/incoming/inboxsignal_v0 [--limit 5]
+  inboxsignal-data backtranslate [--pivots fr,de] [--limit 5]
 """
 
 from __future__ import annotations
@@ -16,7 +16,7 @@ from inboxsignal.data.dataset import load_csv, load_v0, read_jsonl, write_jsonl
 from inboxsignal.data.split import dataset_report, file_hash, make_split, write_split
 
 DEFAULT_SOURCE = Path("data/incoming/inboxsignal_v0")
-DEFAULT_PARAPHRASED = Path("data/paraphrased/synthetic_paraphrased.jsonl")
+DEFAULT_BACKTRANSLATED = Path("data/paraphrased/synthetic_backtranslated.jsonl")
 
 
 def cmd_split(args) -> None:
@@ -40,43 +40,31 @@ def cmd_split(args) -> None:
     print(report)
 
 
-def cmd_paraphrase(args) -> None:
-    from inboxsignal.data.paraphrase import paraphrase
-    from inboxsignal.llm import Spend, make_client
+def cmd_backtranslate(args) -> None:
+    import time
+
+    from inboxsignal.data.backtranslate import backtranslate, marian_translator
 
     synthetic, real = load_v0(args.source)
-    spend = Spend()
+    t0 = time.time()
 
     def progress(n, total):
         if n % 10 == 0 or n == total:
-            print(f"  {n}/{total} emails, ${spend.dollars:.2f} so far", flush=True)
+            print(f"  {n}/{total} emails, {time.time() - t0:.0f}s", flush=True)
 
-    out, stats = paraphrase(
-        synthetic,
-        real,
-        make_client(),
-        per_email=args.per_email,
-        seed=args.seed,
-        model=args.model,
-        limit=args.limit,
-        spend=spend,
-        progress=progress,
-    )
+    out, stats = backtranslate(
+        synthetic, real, marian_translator(), pivots=tuple(args.pivots.split(",")),
+        seed=args.seed, limit=args.limit, progress=progress,
+    )  # fmt: skip
     write_jsonl(out, args.out)
     print(
-        f"Wrote {stats.written} rewrites to {args.out}. "
-        f"Skipped {stats.skipped} that lost facts; retried {stats.retried}; "
-        f"left out {stats.skipped_test_company} emails from real-test companies."
-    )
-    print(
-        f"API calls: {spend.calls} ({spend.cached_calls} from cache). "
-        f"Tokens: {spend.input_tokens} in, {spend.output_tokens} out. Cost: ${spend.dollars:.2f}"
+        f"Wrote {stats.written} rewrites to {args.out}. Dropped {stats.skipped} that lost a "
+        f"fact or did not change; left out {stats.skipped_test_company} emails from real-test "
+        "companies. Cost: $0 (local models)."
     )
 
 
 def main(argv: list[str] | None = None) -> None:
-    from inboxsignal.llm import DEFAULT_MODEL
-
     parser = argparse.ArgumentParser(prog="inboxsignal-data")
     sub = parser.add_subparsers(dest="cmd", required=True)
 
@@ -89,14 +77,13 @@ def main(argv: list[str] | None = None) -> None:
     s.add_argument("--seed", type=int, default=42)
     s.set_defaults(func=cmd_split)
 
-    p = sub.add_parser("paraphrase", help="rewrite synthetic emails with Claude")
-    p.add_argument("--source", type=Path, default=DEFAULT_SOURCE)
-    p.add_argument("--out", type=Path, default=DEFAULT_PARAPHRASED)
-    p.add_argument("--per-email", type=int, default=1)
-    p.add_argument("--model", default=DEFAULT_MODEL)
-    p.add_argument("--limit", type=int, help="only the first N emails (for a trial run)")
-    p.add_argument("--seed", type=int, default=42)
-    p.set_defaults(func=cmd_paraphrase)
+    b = sub.add_parser("backtranslate", help="free local rewording via translation")
+    b.add_argument("--source", type=Path, default=DEFAULT_SOURCE)
+    b.add_argument("--out", type=Path, default=DEFAULT_BACKTRANSLATED)
+    b.add_argument("--pivots", default="fr", help="comma list, e.g. fr,de (one rewrite each)")
+    b.add_argument("--limit", type=int, help="only the first N emails (for a trial run)")
+    b.add_argument("--seed", type=int, default=42)
+    b.set_defaults(func=cmd_backtranslate)
 
     args = parser.parse_args(argv)
     args.func(args)

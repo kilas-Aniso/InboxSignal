@@ -1,7 +1,6 @@
 # Private data: real emails never get committed (PLAN.md section 2, rule 1)
 /data/
 *.eml
-.token_cache.json
 
 # Secrets
 .env

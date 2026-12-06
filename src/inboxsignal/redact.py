@@ -59,6 +59,9 @@ NOT_A_PERSON = {
 
 
 def _my_names() -> list[str]:
+    from dotenv import load_dotenv
+
+    load_dotenv()  # INBOXSIGNAL_MY_NAMES may live in .env
     raw = os.environ.get("INBOXSIGNAL_MY_NAMES", "")
     return [n.strip() for n in raw.split(",") if n.strip()]
 

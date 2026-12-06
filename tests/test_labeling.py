@@ -1,4 +1,4 @@
-"""Day 3 labeling tools, with a fake Claude client and made-up emails."""
+"""Day 3 labeling tools, with made-up emails and a stub classifier."""
 
 import csv
 
@@ -7,8 +7,7 @@ import pytest
 from inboxsignal.data.dataset import load_csv
 from inboxsignal.data.tracker import TrackerRow
 from inboxsignal.label import review as rv
-from inboxsignal.label.prelabel import prelabel, system_prompt
-from tests.fakes import FakeClient
+from inboxsignal.label.prelabel import prelabel, suggest_fields, tracker_requisition
 
 TRACKER = [
     TrackerRow(1, "Globex Bank", "Data Intern (R_111)", "S27", "Toronto", "2026-10-01", "Applied"),
@@ -28,29 +27,45 @@ RAW = {
 }
 
 
-def suggest(kwargs):
-    return {
-        "label": "ASSESSMENT", "reason": "asks for a coding test",
-        "company": "Globex", "role": "ML Intern", "requisition": "R_222",
-    }  # fmt: skip
+def stub_classifier(examples):
+    return [("ASSESSMENT", 0.93) for _ in examples]
 
 
-def test_prelabel_redacts_before_sending(tmp_path, monkeypatch):
-    monkeypatch.chdir(tmp_path)
-    client = FakeClient(suggest)
-    rows = prelabel([RAW], client, keep=["Globex"])
-    sent = client.messages.calls[0]["messages"][0]["content"]
+def test_prelabel_redacts_and_suggests_from_tracker():
+    [row] = prelabel([RAW], TRACKER, stub_classifier, kind="stub")
+    text = row["subject"] + row["body"]
     for secret in ("Sam", "Jordan Blake", "416-555-0101", "no-reply@"):
-        assert secret not in sent
-    assert "Globex" in sent and "R_222" in sent
-    assert "Hard cases" in client.messages.calls[0]["system"]  # the labeling guide
-    row = rows[0]
+        assert secret not in text
     assert row["id"] == "real_eml-abc" and row["origin"] == "new"
-    assert row["suggested_label"] == "ASSESSMENT" and row["sender_domain"] == "globex.example"
+    assert row["suggested_label"] == "ASSESSMENT"
+    assert row["suggested_reason"] == "stub, confidence 0.93"
+    assert row["sender_domain"] == "globex.example"
+    # the requisition R_222 in the email picks tracker row 2
+    assert (row["suggested_company"], row["suggested_requisition"]) == ("Globex", "R_222")
+    assert row["suggested_role"] == "ML Intern (R_222)"
+
+
+def test_tracker_requisition_formats():
+    row = TRACKER[0]
+    assert tracker_requisition(row) == "R_111"
+    odd = TrackerRow(9, "X", "Dev Intern (ID 10553947)", "", "", "", "")
+    assert tracker_requisition(odd) == "10553947"
+    assert tracker_requisition(TRACKER[2]) == ""
+
+
+def test_suggest_fields_falls_back_to_company_name():
+    assert suggest_fields("A note from Initech recruiting", TRACKER)["company"] == "Initech"
+    assert suggest_fields("No company here", TRACKER) == {
+        "company": "",
+        "role": "",
+        "requisition": "",
+    }
 
 
 def test_guide_has_every_label():
-    text = system_prompt()
+    from pathlib import Path
+
+    text = (Path(__file__).resolve().parents[1] / "LABELING_GUIDE.md").read_text()
     for label in ("REJECTED", "INTERVIEW", "ASSESSMENT", "RECEIVED", "OTHER"):
         assert f"`{label}`" in text
 
@@ -138,7 +153,7 @@ def test_export_requires_company(tmp_path):
         rv.export(rows, tmp_path / "a.csv", tmp_path / "b.csv")
 
 
-def test_label_quality_counts_only_claude_suggestions():
+def test_label_quality_counts_only_model_suggestions():
     rows = [
         new_row(id="1", label="ASSESSMENT", reviewed="yes"),
         new_row(id="2", label="INTERVIEW", reviewed="yes"),
