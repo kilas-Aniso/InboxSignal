@@ -29,6 +29,7 @@ PRICES = {
     "claude-haiku-5-5": (0.10, 0.50),
 }
 
+
 class LLMError(RuntimeError):
     pass
 
