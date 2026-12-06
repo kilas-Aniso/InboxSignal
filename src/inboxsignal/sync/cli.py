@@ -1,12 +1,12 @@
 """Day 10: propose tracker updates for a folder of .eml files, and apply only the
 ones you approve.
 
-  inboxsignal-sync emails/ --tracker-csv my_tracker.csv        # local CSV copy
-  inboxsignal-sync emails/ --sheet-id <id>                     # Google Sheet
-  inboxsignal-sync emails/ --tracker-csv t.csv --dry-run       # show, never write
+  inboxsignal-sync emails/ --tracker-csv my_tracker.csv          # dry run: show only
+  inboxsignal-sync emails/ --sheet-id <id> --apply               # ask, then write
 
-Each proposal is shown with its reason and the matched row; nothing is written
-unless you answer "y". OTHER emails, Offer rows and downgrades are never proposed.
+Without --apply nothing is ever written. With --apply each proposal is shown with
+its reason and the matched row, and is written only if you answer "y". OTHER
+emails, Offer rows and downgrades are never proposed.
 """
 
 from __future__ import annotations
@@ -84,7 +84,7 @@ def main(argv: list[str] | None = None) -> None:
     where.add_argument("--sheet-id")
     parser.add_argument("--worksheet")
     parser.add_argument("--model-dir", type=Path, default=MODEL_DIR)
-    parser.add_argument("--dry-run", action="store_true", help="show proposals, write nothing")
+    parser.add_argument("--apply", action="store_true", help="ask about each change, then write")
     args = parser.parse_args(argv)
 
     if args.tracker_csv:
@@ -95,7 +95,7 @@ def main(argv: list[str] | None = None) -> None:
         from inboxsignal.sync.sheets import GoogleSheetTracker
 
         backend = GoogleSheetTracker(args.sheet_id, args.worksheet)
-    run(load_dir(args.folder), backend, onnx_classify(args.model_dir), args.dry_run)
+    run(load_dir(args.folder), backend, onnx_classify(args.model_dir), dry_run=not args.apply)
 
 
 if __name__ == "__main__":

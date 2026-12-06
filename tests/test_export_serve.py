@@ -77,3 +77,7 @@ def test_api(client):
     r = client.post("/process", json=body)
     assert r.status_code == 200 and r.json()["row"]["row_id"] == 1
     assert client.post("/classify", json={"subject": "x", "body": ""}).status_code == 422
+    r = client.post("/extract", json={"subject": "Interview for Backend Developer Co-op",
+                                      "body": "See you, Initech"})  # fmt: skip
+    assert r.json()["company"] == "Initech" and r.json()["role"] == "Backend Developer Co-op"
+    assert client.get("/version").json()["model_file"] == "model.int8.onnx"

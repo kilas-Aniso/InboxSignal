@@ -10,6 +10,63 @@
       "requisition_false_fill": 0.02564102564102564,
       "deadline_found": 12,
       "interview_time_found": 4
+    },
+    "qa": {
+      "n": 89,
+      "company_accuracy": 0.19101123595505617,
+      "role_n": 56,
+      "role_accuracy": 0.3392857142857143,
+      "requisition_n": 11,
+      "requisition_accuracy": 0.36363636363636365,
+      "requisition_false_fill": 0.07692307692307693,
+      "deadline_found": 0,
+      "interview_time_found": 0
+    },
+    "hybrid": {
+      "n": 89,
+      "company_accuracy": 0.9550561797752809,
+      "role_n": 56,
+      "role_accuracy": 0.7857142857142857,
+      "requisition_n": 11,
+      "requisition_accuracy": 0.8181818181818182,
+      "requisition_false_fill": 0.10256410256410256,
+      "deadline_found": 12,
+      "interview_time_found": 4
+    }
+  },
+  "test": {
+    "rules": {
+      "n": 19,
+      "company_accuracy": 0.8947368421052632,
+      "role_n": 16,
+      "role_accuracy": 0.25,
+      "requisition_n": 7,
+      "requisition_accuracy": 0.7142857142857143,
+      "requisition_false_fill": 0.0,
+      "deadline_found": 0,
+      "interview_time_found": 0
+    },
+    "qa": {
+      "n": 19,
+      "company_accuracy": 0.10526315789473684,
+      "role_n": 16,
+      "role_accuracy": 0.6875,
+      "requisition_n": 7,
+      "requisition_accuracy": 0.42857142857142855,
+      "requisition_false_fill": 0.08333333333333333,
+      "deadline_found": 0,
+      "interview_time_found": 0
+    },
+    "hybrid": {
+      "n": 19,
+      "company_accuracy": 0.8947368421052632,
+      "role_n": 16,
+      "role_accuracy": 0.375,
+      "requisition_n": 7,
+      "requisition_accuracy": 0.8571428571428571,
+      "requisition_false_fill": 0.08333333333333333,
+      "deadline_found": 0,
+      "interview_time_found": 0
     }
   }
 }

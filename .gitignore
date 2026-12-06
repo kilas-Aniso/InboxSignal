@@ -1,6 +1,8 @@
 # Private data: real emails never get committed (PLAN.md section 2, rule 1)
 /data/
 *.eml
+# ...except the made-up examples (tests/test_privacy.py checks they are made up)
+!/samples/emails/*.eml
 
 # Secrets
 .env

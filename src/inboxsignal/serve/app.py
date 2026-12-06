@@ -3,9 +3,13 @@
   uvicorn inboxsignal.serve.app:app --port 8000
 
 POST /classify  {"subject", "body"}                    -> label + scores
+POST /extract   {"subject", "body", "sender_domain"}   -> company, role, requisition, dates
 POST /process   {"subject", "body", "sender_domain"}   -> label, fields, tracker
                                                           match and proposed status
-GET  /health                                           -> model file and version
+GET  /health                                           -> is the model loaded
+GET  /version                                          -> code and model versions
+
+Input is redacted before use and email text is never logged.
 """
 
 from __future__ import annotations
@@ -55,9 +59,7 @@ def health():
         clf = classifier()
     except Exception as exc:  # model missing or broken
         raise HTTPException(503, f"model not loaded: {exc}") from exc
-    return {"status": "ok", "model_file": clf.model_file,
-            "model_sha": clf.info.get("onnx_sha"), "labels": clf.labels,
-            "tracker_loaded": tracker() is not None}  # fmt: skip
+    return {"status": "ok", "labels": clf.labels, "tracker_loaded": tracker() is not None}
 
 
 @app.post("/classify")
@@ -67,6 +69,26 @@ def classify(email: Email):
     label, conf, scores = classifier().predict([text])[0]
     return {"label": label, "label_display": DISPLAY_NAMES[label], "confidence": conf,
             "scores": scores, "ms": round((time.perf_counter() - start) * 1000, 1)}  # fmt: skip
+
+
+@app.get("/version")
+def version():
+    clf = classifier()
+    return {
+        "app": app.version,
+        "model_file": clf.model_file,
+        "model_sha": clf.info.get("onnx_sha"),
+        "grid_run": clf.info.get("grid_run"),
+    }
+
+
+@app.post("/extract")
+def extract(email: Email):
+    from inboxsignal.extract.rules import extract_rules
+
+    known = sorted({t.company for t in tracker() or []})
+    subject, body = redact(email.subject, keep=known), redact(email.body, keep=known)
+    return extract_rules(subject, body, email.sender_domain, known).to_dict()
 
 
 @app.post("/process")
