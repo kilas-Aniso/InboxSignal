@@ -8,6 +8,15 @@ Owner: Aniso Kilas. Built with Claude Code. Build window: 14 days, 7 to 20 Decem
 - **v1 → v2:** a classifier alone was too thin (TF-IDF already scores macro F1 1.0 on synthetic emails, and there are only 19 real emails, nearly all rejections). Extraction and tracker matching became the core.
 - **v2 → v3:** no paid services. Every model runs locally and for free (Hugging Face models on my laptop or Colab). The Claude API steps were replaced, and the Microsoft Graph inbox loader was removed because Queen's blocks app registration.
 
+**Status (8 Dec): build finished, ahead of the 20 Dec window.** Every phase below is done and the results are in [README.md](README.md). Against the success criteria in section 1:
+- Classifier: all 19 real test emails right (TF-IDF got 18). It ties TF-IDF at val macro F1 1.000, because the synthetic templates are too easy. Recall on Rejected and Interview is 1.0. The real test set is scored and locked.
+- Extractor: reported on real emails. The role is found in only 25% of them with rules (the weakest step).
+- Speed: int8 ONNX, p95 62 ms on 1 CPU thread (target under 100 ms).
+- Matcher on real emails: **not measured yet**, because it needs my tracker-row review (`inboxsignal-label review`).
+- Not done from this plan: the back-translation rewording run (code built; moved to [IDEAS.md](IDEAS.md)). A local Docker run was not done because Docker is not installed on the laptop; CI builds and starts the image.
+
+What is left (all mine) is in [NEXT_STEPS.md](NEXT_STEPS.md).
+
 ---
 
 ## 1. Goal
