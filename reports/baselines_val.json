@@ -172,6 +172,93 @@
       }
     }
   },
+  "nli_zero_shot": {
+    "accuracy": 0.8314606741573034,
+    "confusion": [
+      [
+        12,
+        0,
+        0,
+        3,
+        0
+      ],
+      [
+        0,
+        17,
+        0,
+        2,
+        0
+      ],
+      [
+        0,
+        1,
+        15,
+        2,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        18,
+        0
+      ],
+      [
+        1,
+        0,
+        0,
+        6,
+        12
+      ]
+    ],
+    "figure": "reports/figures/nli_zero_shot_val.png",
+    "labels_in_macro": [
+      "REJECTED",
+      "INTERVIEW",
+      "ASSESSMENT",
+      "RECEIVED",
+      "OTHER"
+    ],
+    "macro_f1": 0.8388080222181605,
+    "n": 89,
+    "name": "nli_zero_shot",
+    "params": {
+      "max_length": 512,
+      "model": "MoritzLaurer/deberta-v3-base-zeroshot-v2.0"
+    },
+    "per_label": {
+      "ASSESSMENT": {
+        "f1": 0.9090909090909091,
+        "precision": 1.0,
+        "recall": 0.8333333333333334,
+        "support": 18
+      },
+      "INTERVIEW": {
+        "f1": 0.918918918918919,
+        "precision": 0.9444444444444444,
+        "recall": 0.8947368421052632,
+        "support": 19
+      },
+      "OTHER": {
+        "f1": 0.7741935483870968,
+        "precision": 1.0,
+        "recall": 0.631578947368421,
+        "support": 19
+      },
+      "RECEIVED": {
+        "f1": 0.7346938775510204,
+        "precision": 0.5806451612903226,
+        "recall": 1.0,
+        "support": 18
+      },
+      "REJECTED": {
+        "f1": 0.8571428571428571,
+        "precision": 0.9230769230769231,
+        "recall": 0.8,
+        "support": 15
+      }
+    }
+  },
   "tfidf_logreg": {
     "accuracy": 1.0,
     "confusion": [
