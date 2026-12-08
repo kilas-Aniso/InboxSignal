@@ -20,7 +20,7 @@ or for writing to any tracker without a person checking first.
   tracker, from many Canadian tech and finance employers. Companies are split so that no
   company appears in two splits. See [reports/dataset.md](reports/dataset.md).
 - **Not trained on:** any real email. Real emails are test-only.
-- The rewording step (back-translation) is built but paused, so the training emails are still
+- The rewording step (back-translation) is built but was not run, so the model was trained on
   the plain templates.
 
 ## Evaluation
@@ -37,10 +37,19 @@ or for writing to any tracker without a person checking first.
 
 Macro F1 is averaged over the labels that appear in the data being scored.
 
+In brief (2026-12-08): chosen grid run `lr3e-05-e6-cw1`. On the 19 real test emails it got all
+19 right (TF-IDF got 18). On synthetic validation it scored macro F1 1.000, tied with TF-IDF;
+zero-shot NLI scored 0.839. Served as int8 ONNX: 68 MB, p95 latency 62 ms on 1 CPU thread.
+On the hand-written samples, two interview emails were read as *Other*.
+
 ## Limits (read these before trusting a number)
 
 - **Validation scores are inflated.** The synthetic emails come from a few templates per
-  label, so validation is much easier than real email.
+  label, so validation is much easier than real email. Seven of eight grid runs, and TF-IDF,
+  all score a perfect 1.000 there.
+- **Interviews phrased casually can be missed.** "Let's chat about the role" and "Final round
+  interview" samples were read as *Other*. Because *Other* never changes a status, the effect
+  is a missed update, not a wrong one.
 - **The real test set is tiny and lopsided:** 19 emails, 18 of them rejections. It can show
   whether rejections are caught; it cannot measure interview, assessment or received emails.
 - **Extraction rules fit the templates.** They find the role in most template emails but in

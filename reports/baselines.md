@@ -9,7 +9,7 @@ Split: **val** (89 emails). Validation emails are synthetic and come from compan
 | Majority class (floor) | 0.067 | 0.202 | 0.000 | 0.000 | always `ASSESSMENT` |
 | Keyword rules | 0.687 | 0.697 | 0.600 | 0.947 |  |
 | TF-IDF + logistic regression | 1.000 | 1.000 | 1.000 | 1.000 |  |
-| Zero-shot NLI (DeBERTa-v3) | | | | | not run yet (`--zero-shot`) |
+| Zero-shot NLI (DeBERTa-v3) | 0.839 | 0.831 | 0.800 | 0.895 | `MoritzLaurer/deberta-v3-base-zeroshot-v2.0`, no training on our data |
 
 ## Majority class (floor)
 
@@ -46,3 +46,15 @@ Split: **val** (89 emails). Validation emails are synthetic and come from compan
 | Other | 1.000 | 1.000 | 1.000 | 19 |
 
 ![TF-IDF + logistic regression confusion matrix](figures/tfidf_logreg_val.png)
+
+## Zero-shot NLI (DeBERTa-v3)
+
+| Label | Precision | Recall | F1 | Support |
+|---|---:|---:|---:|---:|
+| Rejected | 0.923 | 0.800 | 0.857 | 15 |
+| Interview | 0.944 | 0.895 | 0.919 | 19 |
+| Online Assessment | 1.000 | 0.833 | 0.909 | 18 |
+| Application Received | 0.581 | 1.000 | 0.735 | 18 |
+| Other | 1.000 | 0.632 | 0.774 | 19 |
+
+![Zero-shot NLI (DeBERTa-v3) confusion matrix](figures/nli_zero_shot_val.png)

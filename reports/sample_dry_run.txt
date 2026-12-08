@@ -1,0 +1,122 @@
+
+Subject: Update on your application to Initech
+  type:   Rejected (96%)
+  fields: company=Initech role=Data Analyst Intern req=R-104233
+  match:  row 1: Initech | Data Analyst Intern (Req R-104233) | status Applied (score 100, requisition)
+  change: Applied -> Rejected (Applied -> Rejected)
+
+Subject: Interview for Software Developer Co-op
+  type:   Interview (85%)
+  fields: company=Globex Bank role=Software Developer Co-op req=None
+  match:  row 2: Globex Bank | Software Developer Co-op | status Applied (score 100, company+role)
+  change: Applied -> Interview (Applied -> Interview)
+
+Subject: Next step: online assessment for Machine Learning Intern
+  type:   Online Assessment (95%)
+  fields: company=Umbrella Health role=Machine Learning Intern req=None
+  match:  row 3: Umbrella Health | Machine Learning Intern | status Applied (score 100, company+role)
+  change: Applied -> Assessment (Applied -> Assessment)
+
+Subject: Application received: Automation Co-op
+  type:   Application Received (83%)
+  fields: company=Vandelay Logistics role=Automation Co-op req=None
+  match:  row 5: Vandelay Logistics | Automation Co-op | status Applied (score 100, company+role)
+  change: no change (would not move Applied forward)
+
+Subject: Join our virtual info session
+  type:   Other (95%)
+  fields: company=Hooli role=None req=None
+  match:  row 4: Hooli | Backend Engineering Intern (Req JR558120) | status Recruiter Interview (score 85, company-only)
+  change: no change (email type does not change the status)
+
+Subject: Your Hooli application (JR558120)
+  type:   Rejected (95%)
+  fields: company=Hooli role=None req=JR558120
+  match:  row 4: Hooli | Backend Engineering Intern (Req JR558120) | status Recruiter Interview (score 100, requisition)
+  change: Recruiter Interview -> Rejected (Recruiter Interview -> Rejected)
+
+Subject: Update from Stark Analytics
+  type:   Rejected (82%)
+  fields: company=Stark Analytics role=None req=None
+  match:  row 6: Stark Analytics | AI Engineer Intern | status Offer (score 85, company-only)
+  change: no change (row is at Offer: never touched)
+
+Subject: Interview invitation: Quantitative Developer Intern
+  type:   Interview (60%)
+  fields: company=Wayne Financial role=None req=None
+  match:  no tracker row (score 0, company-only)
+  change: no change (no confident tracker match)
+
+Subject: Thank you for applying - Cloud Engineering Co-op
+  type:   Application Received (91%)
+  fields: company=Wayne Financial role=Cloud Engineering Co-op req=None
+  match:  row 8: Wayne Financial | Cloud Engineering Co-op | status Applied (score 100, company+role)
+  change: no change (would not move Applied forward)
+
+Subject: Pied Piper application update
+  type:   Rejected (95%)
+  fields: company=Pied Piper role=Software Engineer Intern req=None
+  match:  row 9: Pied Piper | Software Engineer Intern | status Rejected (score 100, company+role)
+  change: no change (row is already Rejected)
+
+Subject: Complete your assessment - Data Engineering Intern
+  type:   Online Assessment (93%)
+  fields: company=Soylent Foods role=Data Engineering Intern req=None
+  match:  row 10: Soylent Foods | Data Engineering Intern | status Applied (score 100, company+role)
+  change: Applied -> Assessment (Applied -> Assessment)
+
+Subject: Tell us about your candidate experience
+  type:   Other (86%)
+  fields: company=Globex Bank role=None req=None
+  match:  row 2: Globex Bank | Software Developer Co-op | status Applied (score 85, company-only)
+  change: no change (email type does not change the status)
+
+Subject: We got your application
+  type:   Application Received (85%)
+  fields: company=Initech role=Data Analyst Intern req=R-104233
+  match:  row 1: Initech | Data Analyst Intern (Req R-104233) | status Applied (score 100, requisition)
+  change: no change (would not move Applied forward)
+
+Subject: Final round interview - Machine Learning Intern
+  type:   Other (59%)
+  fields: company=Umbrella Health role=Machine Learning Intern req=None
+  match:  row 3: Umbrella Health | Machine Learning Intern | status Applied (score 100, company+role)
+  change: no change (label confidence 0.59 is below 0.6)
+
+Subject: Vandelay Logistics careers newsletter
+  type:   Other (94%)
+  fields: company=Vandelay Logistics role=None req=None
+  match:  row 5: Vandelay Logistics | Automation Co-op | status Applied (score 85, company-only)
+  change: no change (email type does not change the status)
+
+Subject: Regarding your application
+  type:   Rejected (95%)
+  fields: company=Soylent Foods role=Data Engineering Intern req=None
+  match:  row 10: Soylent Foods | Data Engineering Intern | status Applied (score 100, company+role)
+  change: Applied -> Rejected (Applied -> Rejected)
+
+Subject: Thanks for applying to Acme Robotics
+  type:   Application Received (48%)
+  fields: company=acme role=Robotics Software Intern req=None
+  match:  no tracker row (score 0, none)
+  change: no change (no confident tracker match)
+
+Subject: Coding challenge for Cloud Engineering Co-op
+  type:   Online Assessment (93%)
+  fields: company=Wayne Financial role=Cloud Engineering Co-op req=None
+  match:  row 8: Wayne Financial | Cloud Engineering Co-op | status Applied (score 100, company+role)
+  change: Applied -> Assessment (Applied -> Assessment)
+
+Subject: Update your candidate profile
+  type:   Other (91%)
+  fields: company=Initech role=None req=None
+  match:  row 1: Initech | Data Analyst Intern (Req R-104233) | status Applied (score 85, company-only)
+  change: no change (email type does not change the status)
+
+Subject: Let's chat about the Robotics Software Intern role
+  type:   Other (66%)
+  fields: company=acme role=None req=None
+  match:  no tracker row (score 0, none)
+  change: no change (no confident tracker match)
+
+{'emails': 20, 'proposed': 7, 'applied': 0, 'skipped': 7}
